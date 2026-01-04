@@ -1,0 +1,1025 @@
+<%- include('partials/header') %>
+
+<div class="container">
+    <!-- Hero Section -->
+    <div class="hero-section">
+        <h1>Welcome, <%= user.username %>!</h1>
+        <p>Discover amazing books from authors around the world</p>
+    </div>
+
+    <!-- Books Grid -->
+    <div class="books-grid">
+        <% if (books && books.length > 0) { %>
+            <% books.forEach(function(book) { %>
+                <%
+                // Safely get values
+                const bookTitle = book.title || 'Untitled Book';
+                const authorName = book.author && book.author.username ? book.author.username : 'Unknown Author';
+                const bookDescription = book.description || 'No description available';
+                const downloadsCount = book.downloads || 0;
+                const coverImage = book.coverImage || '/uploads/default-cover.jpg';
+                const averageRating = book.averageRating || 0;
+                const totalReviews = book.totalReviews || 0;
+                const authorId = book.author ? book.author._id : null;
+                %>
+                <div class="book-card">
+                    <!-- Book Cover -->
+                    <div class="book-cover-container">
+                        <img src="<%= coverImage %>" alt="<%= bookTitle %>" class="book-cover"
+                            onerror="this.onerror=null; this.src='/uploads/default-cover.jpg';">
+                    </div>
+                    
+                    <!-- Book Info -->
+                    <div class="book-info">
+                        <h3 class="book-title" title="<%= bookTitle %>">
+                            <% if (bookTitle.length > 30) { %>
+                                <%= bookTitle.substring(0, 30) %>...
+                            <% } else { %>
+                                <%= bookTitle %>
+                            <% } %>
+                        </h3>
+
+                        <p class="book-author" title="By <%= authorName %>">
+                            By 
+                            <% if (authorName.length > 25) { %>
+                                <%= authorName.substring(0, 25) %>...
+                            <% } else { %>
+                                <%= authorName %>
+                            <% } %>
+                        </p>
+
+                        <!-- Rating Stars -->
+                        <div class="book-rating">
+                            <div class="stars">
+                                <% for(let i = 1; i <= 5; i++) { %>
+                                    <% if (i <= Math.floor(averageRating)) { %>
+                                        <i class="fas fa-star filled"></i>
+                                    <% } else if (i <= averageRating) { %>
+                                        <i class="fas fa-star-half-alt filled"></i>
+                                    <% } else { %>
+                                        <i class="fas fa-star"></i>
+                                    <% } %>
+                                <% } %>
+                            </div>
+                            <span class="rating-text">
+                                <%= averageRating.toFixed(1) %> (<%= totalReviews %> reviews)
+                            </span>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="description-container">
+                            <p class="book-description" id="desc-<%= book._id %>">
+                                <% if (bookDescription.length > 80) { %>
+                                    <%= bookDescription.substring(0, 80) %>...
+                                <% } else { %>
+                                    <%= bookDescription %>
+                                <% } %>
+                            </p>
+                            <% if (bookDescription.length > 80) { %>
+                                <button class="toggle-description"
+                                    onclick="toggleDescription('<%= book._id %>')"
+                                    id="toggle-<%= book._id %>">
+                                    <i class="fas fa-chevron-down"></i> Read More
+                                </button>
+                            <% } %>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="book-actions">
+                        <a href="/download/<%= book._id %>" class="btn-primary download-btn"
+                            title="Download <%= bookTitle %>">
+                            <i class="fas fa-download"></i>
+                            <span>Download (<%= downloadsCount %>)</span>
+                        </a>
+                        <button class="btn-secondary reviews-btn" 
+                                onclick="showReviewsModal('<%= book._id %>', '<%= authorId %>')"
+                                title="View Reviews">
+                            <i class="fas fa-comments"></i>
+                            <span>Reviews</span>
+                        </button>
+                    </div>
+                </div>
+            <% }); %>
+        <% } else { %>
+            <div class="no-books-message">
+                <i class="fas fa-book-open"></i>
+                <h3>No books found</h3>
+                <p>Be the first to publish a book!</p>
+                <a href="/createbook" class="btn-primary">
+                    <i class="fas fa-plus"></i> Publish First Book
+                </a>
+            </div>
+        <% } %>
+    </div>
+    
+</div>
+
+<!-- Reviews Modal -->
+<div id="reviewsModal" class="modal">
+    <div class="modal-content" style="max-width: 800px;">
+        <div class="modal-header">
+            <h2>Book Reviews</h2>
+            <button class="modal-close" onclick="hideModal('reviewsModal')">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <div class="modal-body">
+            <!-- Book Info -->
+            <div class="modal-book-info">
+                <img id="modalBookCover" src="" alt="Book Cover" class="modal-book-cover">
+                <div class="modal-book-details">
+                    <h3 id="modalBookTitle"></h3>
+                    <p id="modalBookAuthor" data-author-id=""></p>
+                    <p id="modalBookDescription"></p>
+                </div>
+            </div>
+
+            <!-- Reviews Section -->
+            <div class="reviews-section">
+                <div class="reviews-header">
+                    <h3>Reviews</h3>
+                    <div class="average-rating">
+                        <span id="modalAverageRating">0.0</span>
+                        <div class="stars" id="modalStars"></div>
+                        <span id="modalTotalReviews">0 reviews</span>
+                    </div>
+                </div>
+
+                <!-- Add Review Form (only for non-authors) -->
+                <div class="add-review-form" id="addReviewForm" style="display: none;">
+                    <h4>Add Your Review</h4>
+                    <form id="reviewForm">
+                        <div class="form-group">
+                            <label>Rating</label>
+                            <div class="rating-input">
+                                <% for(let i = 1; i <= 5; i++) { %>
+                                    <i class="fas fa-star" data-rating="<%= i %>" 
+                                       onmouseover="setRatingHover(<%= i %>)" 
+                                       onmouseout="clearRatingHover()" 
+                                       onclick="setRating(<%= i %>)"></i>
+                                <% } %>
+                            </div>
+                            <input type="hidden" id="reviewRating" name="rating" value="5" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="reviewComment">Your Review</label>
+                            <textarea id="reviewComment" name="comment" rows="3" 
+                                      maxlength="500" placeholder="Share your thoughts about this book..." required></textarea>
+                            <small class="char-count">0/500 characters</small>
+                        </div>
+                        <div class="form-actions">
+                            <button type="button" class="btn-secondary" onclick="cancelReview()">Cancel</button>
+                            <button type="submit" class="btn-primary">Submit Review</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Reviews List -->
+                <div class="reviews-list" id="reviewsList">
+                    <!-- Reviews will be loaded here dynamically -->
+                </div>
+
+                <!-- No Reviews Message -->
+                <div class="no-reviews" id="noReviewsMessage" style="display: none;">
+                    <i class="fas fa-comment-slash"></i>
+                    <p>No reviews yet. Be the first to review this book!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Review Actions Modal -->
+<div id="reviewActionsModal" class="modal">
+    <div class="modal-content" style="max-width: 400px;">
+        <div class="modal-header">
+            <h3>Review Options</h3>
+            <button class="modal-close" onclick="hideModal('reviewActionsModal')">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <div class="action-buttons">
+                <button class="btn-secondary" onclick="editReview()">
+                    <i class="fas fa-edit"></i> Edit Review
+                </button>
+                <button class="btn-danger" onclick="deleteReview()">
+                    <i class="fas fa-trash"></i> Delete Review
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Review Modal -->
+<div id="editReviewModal" class="modal">
+    <div class="modal-content" style="max-width: 500px;">
+        <div class="modal-header">
+            <h3>Edit Review</h3>
+            <button class="modal-close" onclick="hideModal('editReviewModal')">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <form id="editReviewForm">
+                <div class="form-group">
+                    <label>Rating</label>
+                    <div class="rating-input">
+                        <% for(let i = 1; i <= 5; i++) { %>
+                            <i class="fas fa-star" data-rating="<%= i %>" 
+                               onmouseover="setEditRatingHover(<%= i %>)" 
+                               onmouseout="clearEditRatingHover()" 
+                               onclick="setEditRating(<%= i %>)"></i>
+                        <% } %>
+                    </div>
+                    <input type="hidden" id="editReviewRating" name="rating" value="5" required>
+                </div>
+                <div class="form-group">
+                    <label for="editReviewComment">Your Review</label>
+                    <textarea id="editReviewComment" name="comment" rows="3" 
+                              maxlength="500" required></textarea>
+                    <small class="char-count">0/500 characters</small>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" onclick="hideModal('editReviewModal')">Cancel</button>
+                    <button type="submit" class="btn-primary">Update Review</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<%- include('partials/footer') %>
+
+<script>
+// Global variables
+let currentBookId = null;
+let currentBookAuthorId = null;
+let currentReviewId = null;
+let currentRating = 5;
+let editCurrentRating = 5;
+
+// Store minimal books data
+window.booksData = [];
+
+// Initialize books data from server - MINIMAL
+<% if (books && books.length > 0) { %>
+    <% books.forEach(function(book) { %>
+        window.booksData.push({
+            _id: '<%= book._id %>',
+            averageRating: <%= book.averageRating || 0 %>,
+            totalReviews: <%= book.totalReviews || 0 %>
+        });
+    <% }); %>
+<% } %>
+
+console.log('Books data initialized:', window.booksData);
+
+// Show reviews modal
+function showReviewsModal(bookId, authorId) {
+    console.log('Opening reviews modal for book:', bookId, 'author:', authorId);
+    currentBookId = bookId;
+    currentBookAuthorId = authorId;
+    
+    // Show the modal
+    const modal = document.getElementById('reviewsModal');
+    if (modal) {
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+        console.log('Modal displayed');
+    } else {
+        console.error('Modal not found!');
+        alert('Error: Modal element not found');
+        return;
+    }
+    
+    // Load reviews
+    fetchReviews(bookId);
+}
+
+// Fetch reviews for a book
+async function fetchReviews(bookId) {
+    try {
+        console.log('Fetching reviews for book:', bookId);
+        const response = await fetch('/reviews/' + bookId);
+        
+        if (!response.ok) {
+            throw new Error('Failed to fetch reviews. Status: ' + response.status);
+        }
+        
+        const data = await response.json();
+        console.log('Reviews data:', data);
+        
+        if (data.error) {
+            throw new Error(data.error);
+        }
+        
+        updateModalContent(data);
+        
+    } catch (error) {
+        console.error('Error fetching reviews:', error);
+        document.getElementById('reviewsList').innerHTML = 
+            '<div class="alert alert-error">Error loading reviews: ' + error.message + '</div>';
+    }
+}
+
+// Update modal content with book info
+function updateModalContent(data) {
+    console.log('Updating modal with data:', data);
+    
+    // Book info
+    document.getElementById('modalBookCover').src = data.book.coverImage || '/uploads/default-cover.jpg';
+    document.getElementById('modalBookTitle').textContent = data.book.title || 'Untitled Book';
+    
+    const authorElement = document.getElementById('modalBookAuthor');
+    if (data.book.author && data.book.author.username) {
+        authorElement.textContent = 'By ' + data.book.author.username;
+        authorElement.dataset.authorId = data.book.author._id;
+    } else {
+        authorElement.textContent = 'By Unknown Author';
+    }
+    
+    document.getElementById('modalBookDescription').textContent = data.book.description || 'No description available';
+    
+    // Update rating info from booksData
+    const bookInData = window.booksData.find(b => b._id === currentBookId);
+    if (bookInData) {
+        document.getElementById('modalAverageRating').textContent = bookInData.averageRating.toFixed(1);
+        updateStars('modalStars', bookInData.averageRating);
+        document.getElementById('modalTotalReviews').textContent = bookInData.totalReviews + ' reviews';
+    }
+    
+    // Show/hide add review form
+    const addReviewForm = document.getElementById('addReviewForm');
+    const currentUser = data.user;
+    const bookAuthorId = data.book.author ? data.book.author._id : null;
+    
+    console.log('Form visibility check:', {
+        hasUser: !!currentUser,
+        userIsAuthor: currentUser && bookAuthorId && currentUser._id === bookAuthorId,
+        currentUserId: currentUser ? currentUser._id : 'none',
+        bookAuthorId: bookAuthorId || 'none'
+    });
+    
+    if (currentUser && bookAuthorId && currentUser._id !== bookAuthorId) {
+        addReviewForm.style.display = 'block';
+        console.log('Showing add review form');
+    } else {
+        addReviewForm.style.display = 'none';
+        console.log('Hiding add review form - user is author or not logged in');
+    }
+    
+    // Load reviews list
+    loadReviews(data.reviews, data.user);
+}
+
+// Load reviews list with ALL functionality
+function loadReviews(reviews, currentUser) {
+    const reviewsList = document.getElementById('reviewsList');
+    const noReviewsMessage = document.getElementById('noReviewsMessage');
+    
+    if (!reviews || reviews.length === 0) {
+        reviewsList.innerHTML = '';
+        noReviewsMessage.style.display = 'block';
+        return;
+    }
+    
+    noReviewsMessage.style.display = 'none';
+    
+    let reviewsHTML = '';
+    reviews.forEach(review => {
+        const isCurrentUser = currentUser && review.user && review.user._id === currentUser._id;
+        const bookAuthorId = document.getElementById('modalBookAuthor').dataset.authorId;
+        const isBookAuthor = currentUser && bookAuthorId && currentUser._id === bookAuthorId;
+        
+        const userLiked = currentUser && review.likes && review.likes.includes(currentUser._id);
+        const userDisliked = currentUser && review.dislikes && review.dislikes.includes(currentUser._id);
+        
+        // Generate stars HTML for this review - show actual rating
+        let starsHTML = '';
+        const userRating = review.rating || 0;
+        for (let i = 1; i <= 5; i++) {
+            if (i <= userRating) {
+                starsHTML += '<i class="fas fa-star filled"></i>';
+            } else {
+                starsHTML += '<i class="fas fa-star"></i>';
+            }
+        }
+        
+        // Generate replies HTML
+        let repliesHTML = '';
+        if (review.replies && review.replies.length > 0) {
+            repliesHTML += '<div class="replies-section">';
+            review.replies.forEach(reply => {
+                repliesHTML += `
+                    <div class="reply-item" data-reply-id="${reply._id}">
+                        <img src="${reply.user && reply.user.profilePicture ? reply.user.profilePicture : '/uploads/default-avatar.png'}" 
+                             alt="${reply.user ? reply.user.username : 'User'}" class="reply-avatar">
+                        <div class="reply-content">
+                            <div class="reply-header">
+                                <strong>${reply.user ? reply.user.username : 'User'}</strong>
+                                <span class="reply-date">${formatDate(reply.createdAt)}</span>
+                                ${(isBookAuthor || (currentUser && reply.user && reply.user._id === currentUser._id)) ? 
+                                    '<button class="delete-reply-btn" onclick="deleteReply(\'' + review._id + '\', \'' + reply._id + '\')">' +
+                                    '<i class="fas fa-times"></i></button>' : ''}
+                            </div>
+                            <p>${reply.comment}</p>
+                        </div>
+                    </div>
+                `;
+            });
+            repliesHTML += '</div>';
+        }
+        
+        // Generate reply form HTML (for book author)
+        let replyFormHTML = '';
+        if (isBookAuthor) {
+            replyFormHTML = `
+                <div class="reply-form" id="replyForm-${review._id}" style="display: none;">
+                    <form onsubmit="submitReply(event, '${review._id}')">
+                        <div class="form-group">
+                            <textarea id="replyComment-${review._id}" 
+                                      rows="2" 
+                                      placeholder="Write a reply..." 
+                                      maxlength="300" required></textarea>
+                            <small class="char-count">0/300 characters</small>
+                        </div>
+                        <div class="form-actions">
+                            <button type="button" class="btn-secondary" onclick="cancelReply('${review._id}')">Cancel</button>
+                            <button type="submit" class="btn-primary">Post Reply</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+        }
+        
+        reviewsHTML += `
+            <div class="review-item" data-review-id="${review._id}">
+                <div class="review-header">
+                    <img src="${review.user && review.user.profilePicture ? review.user.profilePicture : '/uploads/default-avatar.png'}" 
+                         alt="${review.user ? review.user.username : 'User'}" class="reviewer-avatar">
+                    <div class="reviewer-info">
+                        <h4>${review.user ? review.user.username : 'User'}</h4>
+                        <div class="review-rating">
+                            ${starsHTML}
+                            <span class="review-date">${formatDate(review.createdAt)}</span>
+                        </div>
+                    </div>
+                    ${isCurrentUser ? 
+                        '<button class="review-options-btn" onclick="showReviewActions(\'' + review._id + '\')">' +
+                        '<i class="fas fa-ellipsis-v"></i></button>' : ''}
+                </div>
+                <div class="review-content">
+                    <p>${review.comment}</p>
+                </div>
+                <div class="review-actions">
+                    <button class="like-btn ${userLiked ? 'liked' : ''}" 
+                            onclick="likeReview('${review._id}')"
+                            ${!currentUser ? 'disabled' : ''}>
+                        <i class="fas fa-thumbs-up"></i>
+                        <span>${review.likes ? review.likes.length : 0}</span>
+                    </button>
+                    <button class="dislike-btn ${userDisliked ? 'disliked' : ''}" 
+                            onclick="dislikeReview('${review._id}')"
+                            ${!currentUser ? 'disabled' : ''}>
+                        <i class="fas fa-thumbs-down"></i>
+                        <span>${review.dislikes ? review.dislikes.length : 0}</span>
+                    </button>
+                    ${isBookAuthor ? 
+                        '<button class="reply-btn" onclick="showReplyForm(\'' + review._id + '\')">' +
+                        '<i class="fas fa-reply"></i> Reply</button>' : ''}
+                </div>
+                ${repliesHTML}
+                ${replyFormHTML}
+            </div>
+        `;
+    });
+    
+    reviewsList.innerHTML = reviewsHTML;
+}
+
+// Update stars display
+function updateStars(elementId, rating) {
+    const starsContainer = document.getElementById(elementId);
+    if (starsContainer) {
+        let starsHTML = '';
+        for (let i = 1; i <= 5; i++) {
+            if (i <= rating) {
+                starsHTML += '<i class="fas fa-star filled"></i>';
+            } else {
+                starsHTML += '<i class="fas fa-star"></i>';
+            }
+        }
+        starsContainer.innerHTML = starsHTML;
+    }
+}
+
+// Format date
+function formatDate(dateString) {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', { 
+        year: 'numeric', 
+        month: 'short', 
+        day: 'numeric' 
+    });
+}
+
+// Rating functions
+function setRatingHover(rating) {
+    const stars = document.querySelectorAll('#reviewForm .fa-star');
+    stars.forEach((star, index) => {
+        if (index < rating) {
+            star.classList.add('hover');
+        } else {
+            star.classList.remove('hover');
+        }
+    });
+}
+
+function clearRatingHover() {
+    const stars = document.querySelectorAll('#reviewForm .fa-star');
+    stars.forEach((star, index) => {
+        star.classList.remove('hover');
+        if (index < currentRating) {
+            star.classList.add('filled');
+        } else {
+            star.classList.remove('filled');
+        }
+    });
+}
+
+function setRating(rating) {
+    currentRating = rating;
+    document.getElementById('reviewRating').value = rating;
+    
+    const stars = document.querySelectorAll('#reviewForm .fa-star');
+    stars.forEach((star, index) => {
+        if (index < rating) {
+            star.classList.add('filled');
+        } else {
+            star.classList.remove('filled');
+        }
+        star.classList.remove('hover');
+    });
+}
+
+// Edit rating functions
+function setEditRatingHover(rating) {
+    const stars = document.querySelectorAll('#editReviewForm .fa-star');
+    stars.forEach((star, index) => {
+        if (index < rating) {
+            star.classList.add('hover');
+        } else {
+            star.classList.remove('hover');
+        }
+    });
+}
+
+function clearEditRatingHover() {
+    const stars = document.querySelectorAll('#editReviewForm .fa-star');
+    stars.forEach((star, index) => {
+        star.classList.remove('hover');
+        if (index < editCurrentRating) {
+            star.classList.add('filled');
+        } else {
+            star.classList.remove('filled');
+        }
+    });
+}
+
+function setEditRating(rating) {
+    editCurrentRating = rating;
+    document.getElementById('editReviewRating').value = rating;
+    
+    const stars = document.querySelectorAll('#editReviewForm .fa-star');
+    stars.forEach((star, index) => {
+        if (index < rating) {
+            star.classList.add('filled');
+        } else {
+            star.classList.remove('filled');
+        }
+        star.classList.remove('hover');
+    });
+}
+
+// Submit review
+document.getElementById('reviewForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const rating = document.getElementById('reviewRating').value;
+    const comment = document.getElementById('reviewComment').value.trim();
+    
+    if (!rating || !comment) {
+        alert('Please provide both rating and comment');
+        return;
+    }
+    
+    if (comment.length > 500) {
+        alert('Review must be 500 characters or less');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/reviews/' + currentBookId, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ rating, comment })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            alert('Review submitted successfully!');
+            // Refresh reviews
+            fetchReviews(currentBookId);
+            // Reset form
+            document.getElementById('reviewForm').reset();
+            currentRating = 5;
+            setRating(5);
+            document.getElementById('reviewComment').value = '';
+            
+            // Update book rating on homepage
+            updateBookRating(currentBookId, data.averageRating, data.totalReviews);
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        console.error('Error submitting review:', error);
+        alert('Error submitting review: ' + error.message);
+    }
+});
+
+// Cancel review
+function cancelReview() {
+    document.getElementById('reviewForm').reset();
+    currentRating = 5;
+    setRating(5);
+    document.getElementById('reviewComment').value = '';
+}
+
+// Like review
+async function likeReview(reviewId) {
+    try {
+        const response = await fetch('/reviews/' + reviewId + '/like', {
+            method: 'POST'
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            // Update UI
+            const reviewItem = document.querySelector('[data-review-id="' + reviewId + '"]');
+            if (reviewItem) {
+                const likeBtn = reviewItem.querySelector('.like-btn');
+                const dislikeBtn = reviewItem.querySelector('.dislike-btn');
+                const likeCount = likeBtn.querySelector('span');
+                const dislikeCount = dislikeBtn.querySelector('span');
+                
+                likeCount.textContent = data.likes;
+                dislikeCount.textContent = data.dislikes;
+                
+                if (data.userLiked) {
+                    likeBtn.classList.add('liked');
+                    dislikeBtn.classList.remove('disliked');
+                } else {
+                    likeBtn.classList.remove('liked');
+                }
+            }
+        }
+    } catch (error) {
+        console.error('Error liking review:', error);
+    }
+}
+
+// Dislike review
+async function dislikeReview(reviewId) {
+    try {
+        const response = await fetch('/reviews/' + reviewId + '/dislike', {
+            method: 'POST'
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            // Update UI
+            const reviewItem = document.querySelector('[data-review-id="' + reviewId + '"]');
+            if (reviewItem) {
+                const likeBtn = reviewItem.querySelector('.like-btn');
+                const dislikeBtn = reviewItem.querySelector('.dislike-btn');
+                const likeCount = likeBtn.querySelector('span');
+                const dislikeCount = dislikeBtn.querySelector('span');
+                
+                likeCount.textContent = data.likes;
+                dislikeCount.textContent = data.dislikes;
+                
+                if (data.userDisliked) {
+                    dislikeBtn.classList.add('disliked');
+                    likeBtn.classList.remove('liked');
+                } else {
+                    dislikeBtn.classList.remove('disliked');
+                }
+            }
+        }
+    } catch (error) {
+        console.error('Error disliking review:', error);
+    }
+}
+
+// Show review actions modal (for edit/delete)
+function showReviewActions(reviewId) {
+    currentReviewId = reviewId;
+    showModal('reviewActionsModal');
+}
+
+// Edit review
+function editReview() {
+    hideModal('reviewActionsModal');
+    
+    // Get current review data
+    const reviewItem = document.querySelector('[data-review-id="' + currentReviewId + '"]');
+    if (!reviewItem) return;
+    
+    const reviewContent = reviewItem.querySelector('.review-content p').textContent;
+    const reviewRating = reviewItem.querySelectorAll('.review-rating .filled').length;
+    
+    editCurrentRating = reviewRating;
+    document.getElementById('editReviewRating').value = reviewRating;
+    document.getElementById('editReviewComment').value = reviewContent;
+    
+    // Set stars
+    const stars = document.querySelectorAll('#editReviewForm .fa-star');
+    stars.forEach((star, index) => {
+        if (index < reviewRating) {
+            star.classList.add('filled');
+        } else {
+            star.classList.remove('filled');
+        }
+    });
+    
+    // Update character count
+    const charCount = document.querySelector('#editReviewModal .char-count');
+    if (charCount) {
+        charCount.textContent = reviewContent.length + '/500 characters';
+    }
+    
+    showModal('editReviewModal');
+}
+
+// Submit edit review
+document.getElementById('editReviewForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const rating = document.getElementById('editReviewRating').value;
+    const comment = document.getElementById('editReviewComment').value.trim();
+    
+    if (!rating || !comment) {
+        alert('Please provide both rating and comment');
+        return;
+    }
+    
+    if (comment.length > 500) {
+        alert('Review must be 500 characters or less');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/reviews/' + currentReviewId, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ rating, comment })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            hideModal('editReviewModal');
+            alert('Review updated successfully!');
+            fetchReviews(currentBookId);
+            
+            // Update book rating on homepage
+            updateBookRating(currentBookId, data.averageRating);
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        console.error('Error updating review:', error);
+        alert('Error updating review');
+    }
+});
+
+// Delete review
+async function deleteReview() {
+    if (!confirm('Are you sure you want to delete this review?')) {
+        hideModal('reviewActionsModal');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/reviews/' + currentReviewId, {
+            method: 'DELETE'
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            hideModal('reviewActionsModal');
+            alert('Review deleted successfully!');
+            fetchReviews(currentBookId);
+            
+            // Update book rating on homepage
+            updateBookRating(currentBookId, data.averageRating, data.totalReviews);
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        console.error('Error deleting review:', error);
+        alert('Error deleting review');
+    }
+}
+
+// Show reply form
+function showReplyForm(reviewId) {
+    const replyForm = document.getElementById('replyForm-' + reviewId);
+    if (replyForm) {
+        replyForm.style.display = 'block';
+    }
+}
+
+// Cancel reply
+function cancelReply(reviewId) {
+    const replyForm = document.getElementById('replyForm-' + reviewId);
+    if (replyForm) {
+        replyForm.style.display = 'none';
+        const textarea = document.getElementById('replyComment-' + reviewId);
+        if (textarea) {
+            textarea.value = '';
+        }
+    }
+}
+
+// Submit reply
+async function submitReply(e, reviewId) {
+    e.preventDefault();
+    
+    const comment = document.getElementById('replyComment-' + reviewId).value.trim();
+    
+    if (!comment) {
+        alert('Please write a reply');
+        return;
+    }
+    
+    if (comment.length > 300) {
+        alert('Reply must be 300 characters or less');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/reviews/' + reviewId + '/reply', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ comment })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            alert('Reply posted successfully!');
+            // Refresh reviews
+            fetchReviews(currentBookId);
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        console.error('Error submitting reply:', error);
+        alert('Error submitting reply');
+    }
+}
+
+// Delete reply
+async function deleteReply(reviewId, replyId) {
+    if (!confirm('Are you sure you want to delete this reply?')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch('/reviews/' + reviewId + '/reply/' + replyId, {
+            method: 'DELETE'
+        });
+        
+        if (response.ok) {
+            alert('Reply deleted successfully!');
+            // Refresh reviews
+            fetchReviews(currentBookId);
+        } else {
+            const data = await response.json();
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        console.error('Error deleting reply:', error);
+        alert('Error deleting reply');
+    }
+}
+
+// Update book rating on homepage
+function updateBookRating(bookId, averageRating, totalReviews) {
+    const bookCard = document.querySelector('.book-card:has([href="/download/' + bookId + '"])');
+    if (bookCard) {
+        const ratingElement = bookCard.querySelector('.rating-text');
+        const starsElement = bookCard.querySelector('.stars');
+        
+        if (ratingElement) {
+            ratingElement.innerHTML = averageRating.toFixed(1) + ' (' + (totalReviews || 0) + ' reviews)';
+        }
+        
+        if (starsElement) {
+            let starsHTML = '';
+            for (let i = 1; i <= 5; i++) {
+                if (i <= averageRating) {
+                    starsHTML += '<i class="fas fa-star filled"></i>';
+                } else {
+                    starsHTML += '<i class="fas fa-star"></i>';
+                }
+            }
+            starsElement.innerHTML = starsHTML;
+        }
+        
+        // Also update the booksData array
+        const bookIndex = window.booksData.findIndex(b => b._id === bookId);
+        if (bookIndex !== -1) {
+            window.booksData[bookIndex].averageRating = averageRating;
+            window.booksData[bookIndex].totalReviews = totalReviews || 0;
+        }
+    }
+}
+
+// Character count for textareas
+document.addEventListener('input', function(e) {
+    if (e.target.matches('textarea')) {
+        const maxLength = e.target.maxLength || 500;
+        const currentLength = e.target.value.length;
+        const charCount = e.target.parentElement.querySelector('.char-count');
+        if (charCount) {
+            charCount.textContent = currentLength + '/' + maxLength + ' characters';
+        }
+    }
+});
+
+// Modal functions
+function showModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) {
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+}
+
+function hideModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) {
+        modal.style.display = 'none';
+        document.body.style.overflow = 'auto';
+    }
+}
+
+// Close modal when clicking outside
+window.addEventListener('click', function(event) {
+    if (event.target.classList.contains('modal')) {
+        event.target.style.display = 'none';
+        document.body.style.overflow = 'auto';
+    }
+});
+
+// Toggle description function
+function toggleDescription(bookId) {
+    const desc = document.getElementById('desc-' + bookId);
+    const btn = document.getElementById('toggle-' + bookId);
+    
+    if (desc && btn) {
+        if (desc.classList.contains('expanded')) {
+            desc.classList.remove('expanded');
+            btn.innerHTML = '<i class="fas fa-chevron-down"></i> Read More';
+        } else {
+            desc.classList.add('expanded');
+            btn.innerHTML = '<i class="fas fa-chevron-up"></i> Read Less';
+        }
+    }
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize rating stars
+    setRating(5);
+    setEditRating(5);
+    
+    console.log('Homepage loaded successfully');
+});
+</script>
